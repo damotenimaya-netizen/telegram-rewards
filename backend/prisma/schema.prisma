@@ -1,0 +1,139 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id              String           @id @default(cuid())
+  telegramId      BigInt           @unique
+  username        String?
+  firstName       String
+  lastName        String?
+  referralCode    String           @unique
+  referredBy      String?
+
+  createdAt       DateTime         @default(now())
+
+  wallet          Wallet?
+  withdrawals     Withdrawal[]
+  taskCompletions TaskCompletion[]
+}
+
+model Wallet {
+  id          String   @id @default(cuid())
+  coins       Int      @default(0)
+  pending     Int      @default(0)
+  withdrawn   Int      @default(0)
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id])
+  transactions WalletTransaction[]
+  createdAt   DateTime @default(now())
+}
+
+enum TransactionType {
+  CREDIT
+  DEBIT
+}
+
+model WalletTransaction {
+  id          String          @id @default(cuid())
+  wallet      Wallet          @relation(fields: [walletId], references: [id])
+  walletId    String
+  type        TransactionType
+  amount      Int
+  description String
+  createdAt   DateTime        @default(now())
+}
+
+enum TaskStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+}
+
+model Task {
+  id                 String           @id @default(cuid())
+  title              String
+  description        String
+  type               String
+  rewardCoins        Int
+  status             TaskStatus       @default(ACTIVE)
+  startDate          DateTime?
+  endDate            DateTime?
+  maxCompletions     Int?
+  verificationMethod String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  completions        TaskCompletion[]
+}
+
+model TaskCompletion {
+  id           String      @id @default(cuid())
+  user         User        @relation(fields: [userId], references: [id])
+  userId       String
+  task         Task        @relation(fields: [taskId], references: [id])
+  taskId       String
+  status       String
+  rewardGiven  Boolean     @default(false)
+  completedAt  DateTime
+  verifiedAt   DateTime?
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+enum SettingKey {
+  COIN_TO_ETB_RATE
+  MIN_WITHDRAWAL_COINS
+  REFERRAL_REWARD_REFERRER
+  REFERRAL_REWARD_REFERRED
+  WITHDRAWAL_PAYOUT_SCHEDULE
+}
+
+model Setting {
+  id          String     @id @default(cuid())
+  key         SettingKey @unique
+  value       String
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Withdrawal {
+  id          String           @id @default(cuid())
+  coins       Int
+  etb         Float
+  method      String
+  status      WithdrawalStatus @default(PENDING)
+  account     String
+  createdAt   DateTime         @default(now())
+  reviewedAt  DateTime?
+  paidAt      DateTime?
+  userId      String
+  user        User             @relation(fields: [userId], references: [id])
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  adminUserId String?
+  action      String
+  targetType  String?
+  targetId    String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now())
+}
